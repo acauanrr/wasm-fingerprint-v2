@@ -25,12 +25,17 @@ app.use('/wasm-fingerprint', express.static('wasm-fingerprint'));
 
 app.use('/', routes);
 
-app.listen(PORT, config.server.host, () => {
+// In production (Heroku), don't specify host - let it bind to 0.0.0.0
+const listenArgs = config.server.isProduction
+    ? [PORT]
+    : [PORT, config.server.host];
+
+app.listen(...listenArgs, () => {
     console.log(`\n${'='.repeat(60)}`);
     console.log(`🚀 Fingerprint Server - Proposta A (Traditional)`);
     console.log(`${'='.repeat(60)}`);
     console.log(`Environment: ${config.server.nodeEnv}`);
-    console.log(`Server: http://${config.server.host}:${PORT}`);
+    console.log(`Server: ${config.server.isProduction ? `Port ${PORT}` : `http://${config.server.host}:${PORT}`}`);
     console.log(`\n📋 Features Enabled (Proposta A):`);
     Object.entries(config.features).forEach(([feature, enabled]) => {
         const featureNames = {
