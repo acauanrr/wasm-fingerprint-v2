@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Browser Fingerprinting with WebAssembly</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/android-chrome-512x512.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 1000px;
+            width: 100%;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            flex: 1;
+        }
+
+        .header-text {
+            flex: 1;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: bold;
+        }
+
+        .header-image-container {
+            position: relative;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .header-image {
+            width: 150px;
+            height: 150px;
+            border-radius: 20px;
+            object-fit: cover;
+            border: 5px solid #fff;
+            box-shadow:
+                0 10px 30px rgba(102, 126, 234, 0.3),
+                0 0 0 1px rgba(102, 126, 234, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .header-image:hover {
+            transform: scale(1.05) rotate(2deg);
+            box-shadow:
+                0 15px 40px rgba(102, 126, 234, 0.4),
+                0 0 0 1px rgba(102, 126, 234, 0.2);
+        }
+
+        .badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            font-weight: bold;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 5px;
+            font-size: 1.2em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 10px;
+        }
+
+        .tech-badge {
+            display: inline-block;
+            background: #f0f0f0;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .warning {
+            background: linear-gradient(135deg, #fff3cd 0%, #ffe8a1 100%);
+            border: 1px solid #ffc107;
+            color: #856404;
+            padding: 15px 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(255, 193, 7, 0.2);
+        }
+
+        .warning-icon {
+            font-size: 1.5em;
+        }
+
+        .status {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+            transition: all 0.3s ease;
+        }
+
+        .status.loading {
+            border-left-color: #ffc107;
+            background: #fffbf0;
+        }
+
+        .status.success {
+            border-left-color: #28a745;
+            background: #f0fff4;
+        }
+
+        .status.error {
+            border-left-color: #dc3545;
+            background: #fff0f0;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 35px;
+            border-radius: 30px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .button-group {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 768px) {
+            .header-content {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .header-image {
+                width: 120px;
+                height: 120px;
+            }
+
+            .container {
+                padding: 20px;
+            }
+        }
+
+        .results-container {
+            display: none;
+            margin-top: 30px;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .results-container.active {
+            display: block;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: #666;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .tab:hover {
+            color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .tab-content {
+            display: none;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .metric-group {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .metric-group h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .metric-item {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 15px;
+            padding: 10px;
+            margin: 5px 0;
+            background: #fafafa;
+            border-radius: 8px;
+            align-items: center;
+        }
+
+        .metric-label {
+            font-weight: 600;
+            color: #555;
+            font-size: 0.95em;
+        }
+
+        .metric-value {
+            font-family: 'Courier New', monospace;
+            color: #333;
+            background: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            word-break: break-all;
+            font-size: 0.9em;
+            border: 1px solid #e0e0e0;
+        }
+
+        .fingerprint-display {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .fingerprint-hash {
+            font-family: 'Courier New', monospace;
+            font-size: 1.2em;
+            word-break: break-all;
+            margin: 10px 0;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .comparison-section {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f0f7ff;
+            border-radius: 15px;
+            border: 2px solid #667eea;
+        }
+
+        .match-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .match-indicator.match {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .match-indicator.no-match {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .component-details {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+
+        .component-details div {
+            margin: 5px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .error-message {
+            background: #fff0f0;
+            border-left: 4px solid #dc3545;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-container">
+            <div class="header-content">
+                <div class="header-text">
+                    <h1>🔍 Advanced Browser Fingerprinting</h1>
+                    <p class="subtitle">
+                        WebAssembly-powered device identification
+                    </p>
+                </div>
+                <div class="header-image-container">
+                    <img src="/images/velho.jpg" alt="Fingerprint System" class="header-image" onerror="this.style.display='none'">
+                    <span class="badge">v2.0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="warning">
+            <span class="warning-icon">⚠️</span>
+            <div>
+                <strong>Research Demo:</strong> This is an academic demonstration of browser fingerprinting techniques using WebAssembly for privacy research. No data is stored permanently.
+            </div>
+        </div>
+
+        <div id="status" class="status">
+            🚀 Ready to collect fingerprint data
+        </div>
+
+        <div class="button-group">
+            <button id="collectBtn" class="btn" onclick="collectFingerprint()">
+                🎯 Start Collection
+            </button>
+            <button id="compareBtn" class="btn" onclick="compareWithPrevious()">
+                🔄 Compare Sessions
+            </button>
+            <button class="btn" onclick="window.location.href='/help.html'">
+                ❓ Help & Guide
+            </button>
+        </div>
+
+        <div id="results" class="results-container">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('overview', this)">📊 Overview</button>
+                <button class="tab" onclick="switchTab('browser', this)">🌐 Browser</button>
+                <button class="tab" onclick="switchTab('canvas', this)">🎨 Canvas</button>
+                <button class="tab" onclick="switchTab('webgl', this)">🎮 WebGL</button>
+                <button class="tab" onclick="switchTab('audio', this)">🔊 Audio</button>
+                <button class="tab" onclick="switchTab('hardware', this)">💻 Hardware</button>
+                <button class="tab" onclick="switchTab('raw', this)">📄 Raw Data</button>
+            </div>
+
+            <div id="overview-tab" class="tab-content active"></div>
+            <div id="browser-tab" class="tab-content"></div>
+            <div id="canvas-tab" class="tab-content"></div>
+            <div id="webgl-tab" class="tab-content"></div>
+            <div id="audio-tab" class="tab-content"></div>
+            <div id="hardware-tab" class="tab-content"></div>
+            <div id="raw-tab" class="tab-content"></div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script type="module">
+        import init, { FingerprintCollector } from './pkg/wasm_fingerprint.js';
+
+        let collector = null;
+        let currentFingerprint = null;
+        let previousFingerprint = null;
+
+        window.collectFingerprint = async function() {
+            const statusDiv = document.getElementById('status');
+            const resultsDiv = document.getElementById('results');
+            const collectBtn = document.getElementById('collectBtn');
+
+            try {
+                collectBtn.disabled = true;
+                statusDiv.className = 'status loading';
+                statusDiv.innerHTML = '<div class="spinner"></div> Collecting fingerprint data...';
+
+                await initWasm();
+
+                // Store previous fingerprint
+                if (currentFingerprint) {
+                    previousFingerprint = currentFingerprint;
+                    sessionStorage.setItem('previousFingerprint', JSON.stringify(currentFingerprint));
+                }
+
+                // Collect new fingerprint
+                const data = await collector.collect_fingerprint();
+                currentFingerprint = JSON.parse(data);
+
+                // Store in sessionStorage
+                sessionStorage.setItem('currentFingerprint', data);
+
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = '✅ Fingerprint collected successfully!';
+
+                displayResults(currentFingerprint);
+                resultsDiv.classList.add('active');
+
+                // Always send to server
+                sendToServer(currentFingerprint);
+
+            } catch (error) {
+                console.error('Error collecting fingerprint:', error);
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            } finally {
+                collectBtn.disabled = false;
+            }
+        }
+
+        window.runHardwareBenchmarks = async function() {
+            const statusDiv = document.getElementById('status');
+            const hardwareBtn = document.getElementById('hardwareBtn');
+
+            try {
+                hardwareBtn.disabled = true;
+                statusDiv.className = 'status loading';
+                statusDiv.innerHTML = '<div class="spinner"></div> Running hardware benchmarks (this may take a moment)...';
+
+                await initWasm();
+
+                const benchmarks = await collector.run_hardware_benchmarks();
+                const hardwareData = JSON.parse(benchmarks);
+
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = '✅ Hardware benchmarks completed!';
+
+                // Display hardware results
+                switchTab('hardware');
+                displayHardwareResults(hardwareData);
+                document.getElementById('results').classList.add('active');
+
+            } catch (error) {
+                console.error('Error running hardware benchmarks:', error);
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `❌ Error: ${error.message}`;
+            } finally {
+                hardwareBtn.disabled = false;
+            }
+        }
+
+        window.compareWithPrevious = async function() {
+            const statusDiv = document.getElementById('status');
+
+            if (!currentFingerprint) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ No current fingerprint. Please collect first.';
+                return;
+            }
+
+            // Try to load previous from sessionStorage if not in memory
+            if (!previousFingerprint) {
+                const stored = sessionStorage.getItem('previousFingerprint');
+                if (stored) {
+                    try {
+                        previousFingerprint = JSON.parse(stored);
+                    } catch (e) {
+                        console.error('Error loading previous fingerprint:', e);
+                    }
+                }
+            }
+
+            if (!previousFingerprint) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = `
+                    ❌ No previous fingerprint to compare with.<br>
+                    <small>Para testar: Execute "Start Collection" duas vezes consecutivas.<br>
+                    Na segunda execução, você poderá comparar com a primeira.</small>
+                `;
+                return;
+            }
+
+            await displayComparison(currentFingerprint, previousFingerprint);
+            document.getElementById('results').classList.add('active');
+            switchTab('overview');
+        }
+
+        window.switchTab = function(tabName, targetElement) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // If called from click event (with targetElement), highlight the clicked tab
+            if (targetElement) {
+                targetElement.classList.add('active');
+            } else {
+                // If called programmatically, find and highlight the tab for this tabName
+                const targetTab = document.querySelector(`[onclick*="'${tabName}'"]`);
+                if (targetTab) {
+                    targetTab.classList.add('active');
+                }
+            }
+
+            // Update content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+        }
+
+        async function initWasm() {
+            if (!collector) {
+                await init();
+                collector = new FingerprintCollector();
+            }
+        }
+
+        function displayResults(data) {
+            // Helper function for safe substring
+            const safeSubstring = (str, len = 32) => {
+                if (!str || typeof str !== 'string') return 'N/A';
+                return str.length > len ? str.substring(0, len) + '...' : str;
+            };
+
+            // Overview tab
+            document.getElementById('overview-tab').innerHTML = `
+                <div class="fingerprint-display">
+                    <h2>🔐 Unique Fingerprint Hash</h2>
+                    <div class="fingerprint-hash">${safeSubstring(data.fingerprint_hash, 64)}</div>
+                    <p>Collected at: ${new Date(data.timestamp).toLocaleString()}</p>
+                </div>
+
+                <div class="metric-group">
+                    <h3>📊 Summary Statistics</h3>
+                    <div class="metric-item">
+                        <span class="metric-label">Total Components:</span>
+                        <span class="metric-value">${Object.keys(data).length - 2}</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Collection Time:</span>
+                        <span class="metric-value">${data.timestamp}</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Hash Algorithm:</span>
+                        <span class="metric-value">SHA-256</span>
+                    </div>
+                </div>
+            `;
+
+            // Browser tab
+            if (data.browser_info) {
+                document.getElementById('browser-tab').innerHTML = `
+                    <div class="metric-group">
+                        <h3>🌐 Browser Information</h3>
+                        <div class="metric-item">
+                            <span class="metric-label">User Agent:</span>
+                            <span class="metric-value">${safeSubstring(data.browser_info.user_agent, 100)}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Platform:</span>
+                            <span class="metric-value">${data.browser_info.platform || 'Unknown'}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Language:</span>
+                            <span class="metric-value">${data.browser_info.language || 'Unknown'}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Screen Resolution:</span>
+                            <span class="metric-value">${data.browser_info.screen_width}x${data.browser_info.screen_height}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Color Depth:</span>
+                            <span class="metric-value">${data.browser_info.color_depth} bits</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Timezone Offset:</span>
+                            <span class="metric-value">${data.browser_info.timezone_offset} minutes</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Canvas tab
+            if (data.canvas_fingerprint) {
+                document.getElementById('canvas-tab').innerHTML = `
+                    <div class="metric-group">
+                        <h3>🎨 Canvas Fingerprint</h3>
+                        <div class="metric-item">
+                            <span class="metric-label">Canvas Hash:</span>
+                            <span class="metric-value">${safeSubstring(data.canvas_fingerprint.hash, 64)}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Data URL (preview):</span>
+                            <span class="metric-value">${safeSubstring(data.canvas_fingerprint.data_url, 50)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // WebGL tab
+            if (data.webgl_fingerprint) {
+                document.getElementById('webgl-tab').innerHTML = `
+                    <div class="metric-group">
+                        <h3>🎮 WebGL Information</h3>
+                        <div class="metric-item">
+                            <span class="metric-label">Vendor:</span>
+                            <span class="metric-value">${data.webgl_fingerprint.vendor || 'Unknown'}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Renderer:</span>
+                            <span class="metric-value">${data.webgl_fingerprint.renderer || 'Unknown'}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">WebGL Hash:</span>
+                            <span class="metric-value">${safeSubstring(data.webgl_fingerprint.hash, 64)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Audio tab
+            if (data.audio_fingerprint) {
+                document.getElementById('audio-tab').innerHTML = `
+                    <div class="metric-group">
+                        <h3>🔊 Audio Fingerprint</h3>
+                        <div class="metric-item">
+                            <span class="metric-label">Sample Rate:</span>
+                            <span class="metric-value">${data.audio_fingerprint.sample_rate} Hz</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Audio Hash:</span>
+                            <span class="metric-value">${safeSubstring(data.audio_fingerprint.hash, 64)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Hardware tab
+            displayHardwareResults(data.hardware_profile);
+
+            // Raw data tab
+            document.getElementById('raw-tab').innerHTML = `
+                <div class="metric-group">
+                    <h3>📄 Raw JSON Data</h3>
+                    <pre style="background: #f8f9fa; padding: 15px; border-radius: 8px; overflow-x: auto;">
+${JSON.stringify(data, null, 2)}
+                    </pre>
+                </div>
+            `;
+        }
+
+        function displayHardwareResults(hardwareData) {
+            if (!hardwareData) {
+                document.getElementById('hardware-tab').innerHTML = `
+                    <div class="metric-group">
+                        <h3>💻 Hardware Profile</h3>
+                        <p>No hardware data available. Click "Hardware Benchmarks" to run tests.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            document.getElementById('hardware-tab').innerHTML = `
+                <div class="metric-group">
+                    <h3>💻 Hardware Profile</h3>
+                    <div class="metric-item">
+                        <span class="metric-label">Cores:</span>
+                        <span class="metric-value">${hardwareData.cores || 'Unknown'}</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Memory:</span>
+                        <span class="metric-value">${hardwareData.memory || 'Unknown'} GB</span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Concurrency:</span>
+                        <span class="metric-value">${hardwareData.concurrency || 'Unknown'}</span>
+                    </div>
+                </div>
+
+                ${hardwareData.benchmarks ? `
+                    <div class="metric-group">
+                        <h3>⚡ Performance Benchmarks</h3>
+                        <div class="metric-item">
+                            <span class="metric-label">Math Operations:</span>
+                            <span class="metric-value">${hardwareData.benchmarks.math_ops?.toFixed(2) || 'N/A'} ms</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">String Operations:</span>
+                            <span class="metric-value">${hardwareData.benchmarks.string_ops?.toFixed(2) || 'N/A'} ms</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Array Operations:</span>
+                            <span class="metric-value">${hardwareData.benchmarks.array_ops?.toFixed(2) || 'N/A'} ms</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Crypto Operations:</span>
+                            <span class="metric-value">${hardwareData.benchmarks.crypto_ops?.toFixed(2) || 'N/A'} ms</span>
+                        </div>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        async function displayComparison(current, previous) {
+            // Show loading state first
+            document.getElementById('overview-tab').innerHTML += `
+                <div class="comparison-section">
+                    <h3>🔄 Session Comparison</h3>
+                    <div class="metric-item">
+                        <span class="metric-label">Status:</span>
+                        <span class="metric-value">🔄 Analyzing...</span>
+                    </div>
+                </div>
+            `;
+
+            try {
+                // Use intelligent comparison endpoint
+                const response = await fetch('/api/compare-fingerprints', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        fingerprint1: current,
+                        fingerprint2: previous
+                    })
+                });
+
+                const comparison = await response.json();
+
+                if (comparison.success) {
+                    // Update with intelligent comparison results
+                    const lastSection = document.querySelector('.comparison-section:last-child');
+
+                    // Calculate percentages safely
+                    const similarityPercent = comparison.similarityScore ?
+                        (comparison.similarityScore * 100).toFixed(1) :
+                        comparison.similarity;
+
+                    const hardwarePercent = comparison.details.hardware !== undefined &&
+                                          comparison.details.hardware !== null &&
+                                          !isNaN(comparison.details.hardware) ?
+                        (comparison.details.hardware * 100).toFixed(1) : '0.0';
+
+                    const browserPercent = comparison.details.browser !== undefined &&
+                                         comparison.details.browser !== null &&
+                                         !isNaN(comparison.details.browser) ?
+                        (comparison.details.browser * 100).toFixed(1) : '0.0';
+
+                    lastSection.innerHTML = `
+                        <h3>🔄 Session Comparison</h3>
+                        <div class="metric-item">
+                            <span class="metric-label">Match Status:</span>
+                            <span class="match-indicator ${comparison.isMatch ? 'match' : 'no-match'}">
+                                ${comparison.isMatch ? '✅ Same Device' : '❌ Different Device'}
+                            </span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Similarity Score:</span>
+                            <span class="metric-value">${similarityPercent}%</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Confidence Level:</span>
+                            <span class="metric-value">${comparison.confidence}</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Component Analysis:</span>
+                            <div class="component-details">
+                                <div>Canvas: ${comparison.details.canvas ? '✅' : '❌'}</div>
+                                <div>WebGL: ${comparison.details.webgl ? '✅' : '❌'}</div>
+                                <div>Audio: ${comparison.details.audio ? '✅' : '❌'}</div>
+                                <div>Hardware: ${hardwarePercent}%</div>
+                                <div>Browser: ${browserPercent}%</div>
+                            </div>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Current Hash:</span>
+                            <span class="metric-value">${current.fingerprint_hash?.substring(0, 32) || 'N/A'}...</span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Previous Hash:</span>
+                            <span class="metric-value">${previous.fingerprint_hash?.substring(0, 32) || 'N/A'}...</span>
+                        </div>
+                    `;
+                } else {
+                    // Fallback to simple hash comparison
+                    const match = current.fingerprint_hash === previous.fingerprint_hash;
+                    const lastSection = document.querySelector('.comparison-section:last-child');
+                    lastSection.innerHTML = `
+                        <h3>🔄 Session Comparison</h3>
+                        <div class="metric-item">
+                            <span class="metric-label">Match Status:</span>
+                            <span class="match-indicator ${match ? 'match' : 'no-match'}">
+                                ${match ? '✅ Same Device' : '❌ Different Device'}
+                            </span>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Note:</span>
+                            <span class="metric-value">Simple hash comparison used</span>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error in intelligent comparison:', error);
+                // Fallback to simple hash comparison
+                const match = current.fingerprint_hash === previous.fingerprint_hash;
+                const lastSection = document.querySelector('.comparison-section:last-child');
+                lastSection.innerHTML = `
+                    <h3>🔄 Session Comparison</h3>
+                    <div class="metric-item">
+                        <span class="metric-label">Match Status:</span>
+                        <span class="match-indicator ${match ? 'match' : 'no-match'}">
+                            ${match ? '✅ Same Device' : '❌ Different Device'}
+                        </span>
+                    </div>
+                    <div class="metric-item">
+                        <span class="metric-label">Note:</span>
+                        <span class="metric-value">Fallback comparison used</span>
+                    </div>
+                `;
+            }
+        }
+
+        async function sendToServer(data) {
+            try {
+                // Add sessionId for server tracking
+                const payload = {
+                    ...data,
+                    sessionId: sessionStorage.getItem('sessionId') || crypto.randomUUID()
+                };
+
+                // Store sessionId for future requests
+                sessionStorage.setItem('sessionId', payload.sessionId);
+
+                const apiUrl = window.AppConfig ? window.AppConfig.helpers.buildApiUrl('/api/fingerprint') : '/api/fingerprint';
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                const result = await response.json();
+                console.log('Fingerprint sent to server successfully:', result);
+
+                // Update status with server response
+                if (result.isReturningUser) {
+                    document.getElementById('status').innerHTML +=
+                        `<br>🔄 Returning user detected (${result.sessionsCount} sessions)`;
+                }
+
+            } catch (error) {
+                console.error('Error sending fingerprint to server:', error);
+            }
+        }
+
+        // Load previous fingerprint from sessionStorage on page load
+        window.addEventListener('load', () => {
+            const stored = sessionStorage.getItem('currentFingerprint');
+            if (stored) {
+                try {
+                    previousFingerprint = JSON.parse(stored);
+                } catch (e) {
+                    console.error('Error loading stored fingerprint:', e);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

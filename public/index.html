@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browser Fingerprint System - Proposta A</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+
+    <style>
+        :root {
+            /* Professional Academic Color Palette */
+            --primary: #1e3a5f;           /* Deep Navy Blue */
+            --primary-light: #2c5282;     /* Medium Navy */
+            --primary-dark: #0f1e3a;      /* Very Dark Navy */
+            --accent: #3182ce;            /* Professional Blue */
+            --accent-light: #4299e1;      /* Light Blue */
+
+            --success: #2f855a;           /* Professional Green */
+            --error: #c53030;             /* Deep Red */
+            --warning: #d69e2e;           /* Muted Gold */
+
+            --bg-light: #f7fafc;          /* Very Light Blue-Gray */
+            --bg-card: #ffffff;           /* Pure White */
+            --bg-secondary: #edf2f7;      /* Light Gray-Blue */
+
+            --text-primary: #1a202c;      /* Almost Black */
+            --text-secondary: #4a5568;    /* Dark Gray */
+            --text-muted: #718096;        /* Medium Gray */
+            --text-light: #a0aec0;        /* Light Gray */
+
+            --border: #e2e8f0;            /* Subtle Gray Border */
+            --border-dark: #cbd5e0;       /* Medium Gray Border */
+
+            --shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
+            --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-light);
+            min-height: 100vh;
+            padding: 30px 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.95;
+            margin-bottom: 5px;
+        }
+
+        .tech-stack {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tech-badge {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        /* Main Content */
+        .main-content {
+            padding: 40px;
+        }
+
+        /* Actions */
+        .actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-light);
+        }
+
+        /* Status Messages */
+        .status {
+            padding: 16px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+        }
+
+        .status.active {
+            display: flex;
+        }
+
+        .status.loading {
+            background: #fef5e7;
+            color: #7d6608;
+            border-left: 4px solid var(--warning);
+        }
+
+        .status.success {
+            background: #e8f5e9;
+            color: #1e4620;
+            border-left: 4px solid var(--success);
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #7f1d1d;
+            border-left: 4px solid var(--error);
+        }
+
+        /* Fingerprint Display */
+        .fingerprint-hash {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 24px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            display: none;
+        }
+
+        .fingerprint-hash.active {
+            display: block;
+        }
+
+        .fingerprint-hash h3 {
+            margin-bottom: 12px;
+            font-size: 1.2em;
+        }
+
+        .hash-value {
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 12px;
+            border-radius: 6px;
+            word-break: break-all;
+            line-height: 1.5;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            border-bottom: 2px solid var(--border);
+            margin-bottom: 25px;
+            gap: 5px;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 14px 24px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: var(--text-muted);
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .tab:hover {
+            color: var(--primary);
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        /* Tab Content */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .results-container {
+            display: none;
+        }
+
+        .results-container.active {
+            display: block;
+        }
+
+        /* Data Cards */
+        .data-section {
+            background: var(--bg-light);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .data-section h3 {
+            color: var(--text-dark);
+            margin-bottom: 16px;
+            font-size: 1.3em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 12px;
+        }
+
+        .data-item {
+            background: white;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border-left: 3px solid var(--primary);
+        }
+
+        .data-label {
+            font-weight: 600;
+            color: var(--text-muted);
+            font-size: 0.9em;
+            margin-bottom: 4px;
+        }
+
+        .data-value {
+            font-family: 'Courier New', monospace;
+            color: var(--text-dark);
+            font-size: 0.95em;
+            word-break: break-word;
+        }
+
+        .hash-preview {
+            background: #e3f2fd;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            color: #1976d2;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 0.9em;
+            border-top: 1px solid var(--border);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .main-content {
+                padding: 20px;
+            }
+
+            .data-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 3px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🔐 Browser Fingerprint System</h1>
+            <p>Cross-Browser User Identification Platform with Wasm</p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Actions -->
+            <div class="actions">
+                <button class="btn" onclick="collectFingerprint()" id="collectBtn">
+                    🚀 Collect Fingerprint
+                </button>
+                <button class="btn btn-secondary" onclick="clearResults()" id="clearBtn" disabled>
+                    🗑️ Clear Results
+                </button>
+            </div>
+
+            <!-- Status -->
+            <div id="status" class="status"></div>
+
+            <!-- Fingerprint Hash -->
+            <div id="fingerprintHash" class="fingerprint-hash">
+                <h3>🔑 Your Unique Fingerprint Hash</h3>
+                <div class="hash-value" id="hashValue"></div>
+            </div>
+
+            <!-- Results -->
+            <div id="results" class="results-container">
+                <!-- Tabs -->
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab('overview', this)">
+                        📊 Overview
+                    </button>
+                    <button class="tab" onclick="switchTab('canvas', this)">
+                        🎨 Canvas
+                    </button>
+                    <button class="tab" onclick="switchTab('webgl', this)">
+                        🎮 WebGL
+                    </button>
+                    <button class="tab" onclick="switchTab('audio', this)">
+                        🔊 Audio
+                    </button>
+                    <button class="tab" onclick="switchTab('browser', this)">
+                        🌐 Browser
+                    </button>
+                </div>
+
+                <!-- Tab Contents -->
+                <div id="tab-overview" class="tab-content active"></div>
+                <div id="tab-canvas" class="tab-content"></div>
+                <div id="tab-webgl" class="tab-content"></div>
+                <div id="tab-audio" class="tab-content"></div>
+                <div id="tab-browser" class="tab-content"></div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer" style="margin-top: 8px; font-size: 0.85em; text-align: left; margin-left: 20px;">
+            <p style="font-weight: bold;">PhD Research</p>
+            <p>Goal: Identify users across different browsers on the same or different devices</p>
+            <p>Student: Euler Vieira da Silva</p>
+            <p>Advisor: Prof. Dr. Eduardo Luzeiro Feitosa</p>
+            <p>IComp - UFAM</p>
+        </div>
+    </div>
+
+    <!-- WASM Module -->
+    <script type="module">
+        import init, { FingerprintCollector } from './pkg/wasm_fingerprint.js';
+
+        let fingerprintData = null;
+        let currentSessionId = null; // Temporary session ID for display only
+
+        // Initialize WASM
+        async function initWasm() {
+            try {
+                await init();
+                console.log('✅ WASM module loaded successfully');
+            } catch (error) {
+                console.error('❌ Failed to load WASM:', error);
+                showStatus('Failed to load WebAssembly module', 'error');
+            }
+        }
+
+        // Collect Fingerprint
+        window.collectFingerprint = async function() {
+            const statusDiv = document.getElementById('status');
+            const collectBtn = document.getElementById('collectBtn');
+            const hashDiv = document.getElementById('fingerprintHash');
+            const hashValue = document.getElementById('hashValue');
+            const resultsDiv = document.getElementById('results');
+
+            try {
+                collectBtn.disabled = true;
+                showStatus('🔄 Collecting fingerprint data...', 'loading');
+
+                const collector = new FingerprintCollector();
+                const jsonData = await collector.collect_fingerprint();
+                fingerprintData = JSON.parse(jsonData);
+
+                // Generate deterministic session ID from fingerprint
+                currentSessionId = generateSessionId(fingerprintData.fingerprint_hash);
+
+                console.log('✅ Fingerprint collected:', fingerprintData);
+                console.log('📋 Session ID (deterministic):', currentSessionId);
+
+                // Display hash
+                hashValue.textContent = fingerprintData.fingerprint_hash;
+                hashDiv.classList.add('active');
+
+                // Display results
+                displayResults(fingerprintData);
+                resultsDiv.classList.add('active');
+
+                // Send to server
+                await sendToServer(fingerprintData);
+
+                showStatus('✅ Fingerprint collected successfully!', 'success');
+                document.getElementById('clearBtn').disabled = false;
+
+            } catch (error) {
+                console.error('❌ Error collecting fingerprint:', error);
+                showStatus('❌ Error: ' + error.message, 'error');
+            } finally {
+                collectBtn.disabled = false;
+            }
+        };
+
+        // Send to Server
+        async function sendToServer(data) {
+            try {
+                const response = await fetch('/api/fingerprint', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...data,
+                        sessionId: currentSessionId
+                    })
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('✅ Server response:', result);
+                } else {
+                    console.warn('⚠️ Server returned error:', response.status);
+                }
+            } catch (error) {
+                console.error('❌ Failed to send to server:', error);
+            }
+        }
+
+        // Session Management
+        // Generate Session ID deterministically from fingerprint hash
+        // This ensures same device = same session ID without storing anything client-side
+        function generateSessionId(fingerprintHash) {
+            // Use first 8 bytes of fingerprint hash to create a UUID-like session ID
+            // This is deterministic: same fingerprint = same session ID
+            const hashPrefix = fingerprintHash.substring(0, 32);
+            return `${hashPrefix.substring(0, 8)}-${hashPrefix.substring(8, 12)}-${hashPrefix.substring(12, 16)}-${hashPrefix.substring(16, 20)}-${hashPrefix.substring(20, 32)}`;
+        }
+
+        // Display Results
+        function displayResults(data) {
+            displayOverview(data);
+            displayCanvas(data.canvas_fingerprint);
+            displayWebGL(data.webgl_fingerprint);
+            displayAudio(data.audio_fingerprint);
+            displayBrowser(data.browser_fingerprint);
+        }
+
+        // Overview Tab
+        function displayOverview(data) {
+            const content = `
+                <div class="data-section">
+                    <h3>📊 Fingerprint Summary</h3>
+
+                    <!-- Explanation Box -->
+                    <div style="background: linear-gradient(135deg, #2c5282 0%, #1e3a5f 100%);
+                                color: white;
+                                padding: 20px;
+                                border-radius: 12px;
+                                margin-bottom: 30px;
+                                box-shadow: 0 4px 15px rgba(30, 58, 95, 0.2);">
+                        <h4 style="margin: 0 0 15px 0; font-size: 18px;">
+                            <span style="font-size: 24px;">🎯</span> How the Final Fingerprint is Calculated
+                        </h4>
+                        <p style="margin: 0 0 10px 0; line-height: 1.6; opacity: 0.95;">
+                            Your unique fingerprint is composed of <strong>4 independent techniques</strong>, each contributing
+                            a specific weight to the final identification score. This weighted approach ensures accurate
+                            cross-browser identification by prioritizing the most stable characteristics.
+                        </p>
+                        <p style="margin: 10px 0 0 0; line-height: 1.6; opacity: 0.95; font-style: italic;">
+                            The system combines these components using SHA-256 cryptographic hashing to create a unique,
+                            reproducible signature that identifies your device across different browsers and sessions.
+                        </p>
+                    </div>
+
+                    <!-- Composite Fingerprint Hash -->
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 2px solid #3182ce;">
+                        <div style="font-weight: 600; color: #495057; margin-bottom: 12px; font-size: 16px;">
+                            🔑 Composite Fingerprint Hash
+                        </div>
+                        <div style="font-family: 'Courier New', monospace;
+                                    font-size: 13px;
+                                    word-break: break-all;
+                                    color: #212529;
+                                    background: white;
+                                    padding: 15px;
+                                    border-radius: 6px;
+                                    border-left: 4px solid #4facfe;">
+                            ${data.fingerprint_hash}
+                        </div>
+                        <div style="font-size: 12px; color: #6c757d; margin-top: 10px;">
+                            <strong>Timestamp:</strong> ${new Date(data.timestamp).toLocaleString()}
+                        </div>
+                    </div>
+
+                    <!-- Session ID -->
+                    <div style="background: linear-gradient(135deg, #2c5282 0%, #1e3a5f 100%);
+                                color: white;
+                                padding: 15px 20px;
+                                border-radius: 8px;
+                                margin-bottom: 30px;">
+                        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                            <div style="font-size: 24px;">🔐</div>
+                            <div>
+                                <div style="font-weight: 600; font-size: 14px;">Session ID (Deterministic)</div>
+                                <div style="font-family: 'Courier New', monospace; font-size: 12px; opacity: 0.9; margin-top: 3px;">
+                                    ${currentSessionId || 'N/A'}
+                                </div>
+                            </div>
+                        </div>
+                        <div style="font-size: 12px; opacity: 0.9; line-height: 1.5; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; margin-top: 10px;">
+                            <strong>⚠️ Privacy Note:</strong> This Session ID is derived directly from your fingerprint hash (first 32 characters formatted as UUID).
+                            It's deterministic: same fingerprint = same session ID. <strong>Nothing is stored in your browser</strong> (no cookies, no localStorage).
+                            The server uses this ID to track cross-browser sessions for the same device.
+                        </div>
+                    </div>
+
+                    <!-- Component Weights -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        ⚖️ Fingerprint Component Weights
+                    </h4>
+
+                    <div style="display: grid; gap: 20px; margin-bottom: 30px;">
+                        <!-- Canvas Component -->
+                        <div style="background: white; border-radius: 10px; padding: 20px; border: 2px solid #4299e1; box-shadow: 0 2px 8px rgba(66, 153, 225, 0.15);">
+                            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                                <div style="font-size: 40px;">🎨</div>
+                                <div style="flex: 1;">
+                                    <div style="font-size: 18px; font-weight: 600; color: #1a202c; margin-bottom: 5px;">
+                                        Canvas Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: #4a5568;">
+                                        GPU/Driver rendering variations
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div style="font-size: 32px; font-weight: 700; color: #3182ce;">30%</div>
+                                    <div style="font-size: 11px; color: #718096;">weight</div>
+                                </div>
+                            </div>
+                            <div style="background: #f7fafc; border-radius: 6px; padding: 12px;">
+                                <div style="font-size: 11px; color: #718096; margin-bottom: 5px;">Hash Preview:</div>
+                                <div style="font-family: 'Courier New', monospace; font-size: 12px; color: #1a202c;">
+                                    ${data.canvas_fingerprint.hash.substring(0, 32)}...
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- WebGL Component -->
+                        <div style="background: white; border-radius: 10px; padding: 20px; border: 2px solid #2c5282; box-shadow: 0 2px 8px rgba(44, 82, 130, 0.15);">
+                            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                                <div style="font-size: 40px;">🎮</div>
+                                <div style="flex: 1;">
+                                    <div style="font-size: 18px; font-weight: 600; color: #1a202c; margin-bottom: 5px;">
+                                        WebGL Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: #4a5568;">
+                                        Graphics hardware identification
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div style="font-size: 32px; font-weight: 700; color: #2c5282;">25%</div>
+                                    <div style="font-size: 11px; color: #718096;">weight</div>
+                                </div>
+                            </div>
+                            <div style="background: #f7fafc; border-radius: 6px; padding: 12px;">
+                                <div style="font-size: 11px; color: #718096; margin-bottom: 5px;">Hash Preview:</div>
+                                <div style="font-family: 'Courier New', monospace; font-size: 12px; color: #1a202c;">
+                                    ${data.webgl_fingerprint.hash.substring(0, 32)}...
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Audio Component -->
+                        <div style="background: white; border-radius: 10px; padding: 20px; border: 2px solid #38b2ac; box-shadow: 0 2px 8px rgba(56, 178, 172, 0.15);">
+                            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                                <div style="font-size: 40px;">🔊</div>
+                                <div style="flex: 1;">
+                                    <div style="font-size: 18px; font-weight: 600; color: #1a202c; margin-bottom: 5px;">
+                                        Audio Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: #4a5568;">
+                                        Audio stack profiling
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div style="font-size: 32px; font-weight: 700; color: #319795;">25%</div>
+                                    <div style="font-size: 11px; color: #718096;">weight</div>
+                                </div>
+                            </div>
+                            <div style="background: #f7fafc; border-radius: 6px; padding: 12px;">
+                                <div style="font-size: 11px; color: #718096; margin-bottom: 5px;">Hash Preview:</div>
+                                <div style="font-family: 'Courier New', monospace; font-size: 12px; color: #1a202c;">
+                                    ${data.audio_fingerprint.hash.substring(0, 32)}...
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Browser Component -->
+                        <div style="background: white; border-radius: 10px; padding: 20px; border: 2px solid #2f855a; box-shadow: 0 2px 8px rgba(47, 133, 90, 0.15);">
+                            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                                <div style="font-size: 40px;">🌐</div>
+                                <div style="flex: 1;">
+                                    <div style="font-size: 18px; font-weight: 600; color: #1a202c; margin-bottom: 5px;">
+                                        Browser Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: #4a5568;">
+                                        40+ device/browser attributes
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div style="font-size: 32px; font-weight: 700; color: #2f855a;">20%</div>
+                                    <div style="font-size: 11px; color: #718096;">weight</div>
+                                </div>
+                            </div>
+                            <div style="background: #f7fafc; border-radius: 6px; padding: 12px;">
+                                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 12px; color: #1a202c;">
+                                    <div><strong>Platform:</strong> ${data.browser_fingerprint.platform}</div>
+                                    <div><strong>Resolution:</strong> ${data.browser_fingerprint.screen_resolution}</div>
+                                    <div><strong>CPU Cores:</strong> ${data.browser_fingerprint.hardware_concurrency}</div>
+                                    <div><strong>Timezone:</strong> ${data.browser_fingerprint.timezone}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Visual Weight Distribution -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        📊 Weight Distribution Visualization
+                    </h4>
+                    <div style="background: #f7fafc; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                        <div style="display: flex; height: 60px; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+                            <div style="flex: 30; background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px;">
+                                Canvas 30%
+                            </div>
+                            <div style="flex: 25; background: linear-gradient(135deg, #2c5282 0%, #1e3a5f 100%); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px;">
+                                WebGL 25%
+                            </div>
+                            <div style="flex: 25; background: linear-gradient(135deg, #38b2ac 0%, #319795 100%); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px;">
+                                Audio 25%
+                            </div>
+                            <div style="flex: 20; background: linear-gradient(135deg, #2f855a 0%, #276749 100%); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px;">
+                                Browser 20%
+                            </div>
+                        </div>
+                        <div style="margin-top: 15px; font-size: 13px; color: #4a5568; text-align: center; line-height: 1.6;">
+                            <strong>Matching Algorithm:</strong> When comparing fingerprints, each component is weighted according to its stability.
+                            Canvas (30%) has the highest weight due to its excellent cross-browser consistency.
+                        </div>
+                    </div>
+
+                    <!-- Similarity Thresholds -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🎯 Identification Thresholds
+                    </h4>
+                    <div style="background: #f7fafc; padding: 20px; border-radius: 8px;">
+                        <div style="display: grid; gap: 12px;">
+                            <div style="display: flex; align-items: center; gap: 15px; padding: 12px; background: white; border-radius: 6px; border-left: 4px solid #2f855a;">
+                                <div style="font-size: 24px; font-weight: 700; color: #2f855a; min-width: 60px; text-align: center;">95%+</div>
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 600; color: #1a202c;">Exact Match</div>
+                                    <div style="font-size: 12px; color: #4a5568;">Same browser, same device</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 15px; padding: 12px; background: white; border-radius: 6px; border-left: 4px solid #3182ce;">
+                                <div style="font-size: 24px; font-weight: 700; color: #3182ce; min-width: 60px; text-align: center;">80-95%</div>
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 600; color: #1a202c;">Same Device ⭐</div>
+                                    <div style="font-size: 12px; color: #4a5568;">Different browser, same device (primary use case)</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 15px; padding: 12px; background: white; border-radius: 6px; border-left: 4px solid #d69e2e;">
+                                <div style="font-size: 24px; font-weight: 700; color: #d69e2e; min-width: 60px; text-align: center;">65-80%</div>
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 600; color: #1a202c;">Likely Same User</div>
+                                    <div style="font-size: 12px; color: #4a5568;">Different device, same user patterns</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 15px; padding: 12px; background: white; border-radius: 6px; border-left: 4px solid #c53030;">
+                                <div style="font-size: 24px; font-weight: 700; color: #c53030; min-width: 60px; text-align: center;">&lt;50%</div>
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 600; color: #1a202c;">Different</div>
+                                    <div style="font-size: 12px; color: #4a5568;">Different user/device</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('tab-overview').innerHTML = content;
+        }
+
+        // Canvas Tab
+        function displayCanvas(canvas) {
+            const content = `
+                <div class="data-section">
+                    <h3>🎨 Canvas Fingerprint</h3>
+
+                    <!-- Explanation Box -->
+                    <div style="background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+                                color: white;
+                                padding: 20px;
+                                border-radius: 12px;
+                                margin-bottom: 30px;
+                                box-shadow: 0 4px 15px rgba(49, 130, 206, 0.2);">
+                        <h4 style="margin: 0 0 15px 0; font-size: 18px;">
+                            <span style="font-size: 24px;">💡</span> How Canvas Fingerprinting Works
+                        </h4>
+                        <p style="margin: 0 0 10px 0; line-height: 1.6; opacity: 0.95;">
+                            Canvas fingerprinting exploits subtle differences in how browsers render graphics based on GPU,
+                            graphics drivers, operating system, and sub-pixel rendering algorithms. The process:
+                        </p>
+                        <ol style="margin: 10px 0 0 20px; line-height: 1.8; opacity: 0.95;">
+                            <li><strong>Draws a complex scene</strong> with text (including emojis), shapes, gradients, and bezier curves</li>
+                            <li><strong>Uses specific fonts and unicode</strong> ("Cwm fjordbank glyphs vext quiz, 😃") to trigger rendering variations</li>
+                            <li><strong>Applies transparency and blending modes</strong> that expose GPU/driver differences</li>
+                            <li><strong>Captures the rendered image</strong> as a base64-encoded PNG (data URL)</li>
+                            <li><strong>Generates a SHA-256 hash</strong> of the image data for comparison</li>
+                        </ol>
+                        <p style="margin: 15px 0 0 0; line-height: 1.6; opacity: 0.95; font-style: italic;">
+                            <strong>Why it's unique:</strong> Even identical text/shapes render with microscopic pixel differences
+                            across different hardware/software combinations. Same device = same pixels = same fingerprint!
+                        </p>
+                    </div>
+
+                    <!-- Hash -->
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <div style="font-weight: 600; color: #495057; margin-bottom: 8px;">📊 Fingerprint Hash (SHA-256)</div>
+                        <div style="font-family: 'Courier New', monospace; font-size: 12px; word-break: break-all; color: #212529;">
+                            ${canvas.hash}
+                        </div>
+                        <div style="font-size: 12px; color: #6c757d; margin-top: 8px;">
+                            This hash is generated from the complete pixel data of the rendered image below.
+                        </div>
+                    </div>
+
+                    <!-- Rendered Image -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🖼️ Rendered Canvas Image
+                    </h4>
+                    <div style="background: #ffffff;
+                                padding: 20px;
+                                border-radius: 8px;
+                                text-align: center;
+                                border: 2px solid #dee2e6;
+                                margin-bottom: 20px;">
+                        <img src="${canvas.data_url}"
+                             style="max-width: 100%;
+                                    border-radius: 8px;
+                                    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                                    border: 1px solid #e9ecef;"
+                             alt="Canvas Fingerprint">
+                        <div style="margin-top: 15px; font-size: 13px; color: #6c757d; line-height: 1.6;">
+                            <strong>This is your unique canvas rendering.</strong><br>
+                            The subtle pixel variations are invisible to the human eye but create a unique signature.
+                        </div>
+                    </div>
+
+                    <!-- Technical Details -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🔬 What Was Rendered
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                            <div>
+                                <div style="font-weight: 600; color: #f5576c; margin-bottom: 5px;">📝 Text Elements</div>
+                                <div style="font-size: 13px; color: #495057; line-height: 1.6;">
+                                    • Unicode pangram with emoji<br>
+                                    • Multiple font styles (Arial, Courier New)<br>
+                                    • Different font sizes (10-20pt)<br>
+                                    • Non-existent font fallback test
+                                </div>
+                            </div>
+                            <div>
+                                <div style="font-weight: 600; color: #f5576c; margin-bottom: 5px;">🎨 Visual Effects</div>
+                                <div style="font-size: 13px; color: #495057; line-height: 1.6;">
+                                    • Orange rectangle (#f60)<br>
+                                    • Blue gradient with transparency<br>
+                                    • Bezier curves (RGB(120,186,176))<br>
+                                    • Circular arc with multiply blend
+                                </div>
+                            </div>
+                            <div>
+                                <div style="font-weight: 600; color: #f5576c; margin-bottom: 5px;">⚙️ Technical Specs</div>
+                                <div style="font-size: 13px; color: #495057; line-height: 1.6;">
+                                    • Canvas size: 280×60 pixels<br>
+                                    • Baseline: alphabetic<br>
+                                    • Composite operations<br>
+                                    • Sub-pixel text rendering
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 20px; padding: 15px; background: white; border-radius: 6px; border-left: 4px solid #f5576c;">
+                            <div style="font-weight: 600; color: #495057; margin-bottom: 8px;">🎯 Why These Elements?</div>
+                            <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                Each element is specifically chosen to maximize fingerprinting accuracy:
+                                <ul style="margin: 8px 0 0 20px;">
+                                    <li><strong>Text with emojis</strong> - Different font rendering engines handle unicode differently</li>
+                                    <li><strong>Gradients & transparency</strong> - Expose GPU anti-aliasing and blending variations</li>
+                                    <li><strong>Bezier curves</strong> - Reveal differences in curve rendering algorithms</li>
+                                    <li><strong>Multiple fonts</strong> - Test font availability and fallback mechanisms</li>
+                                    <li><strong>Blend modes</strong> - Different implementations across browsers/GPUs</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data URL Info -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        📦 Raw Image Data
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                        <div style="font-size: 12px; color: #6c757d; margin-bottom: 8px;">
+                            Base64-encoded PNG (first 150 characters):
+                        </div>
+                        <div style="font-family: 'Courier New', monospace;
+                                    font-size: 11px;
+                                    word-break: break-all;
+                                    color: #212529;
+                                    background: white;
+                                    padding: 10px;
+                                    border-radius: 4px;
+                                    max-height: 100px;
+                                    overflow: hidden;">
+                            ${canvas.data_url.substring(0, 150)}...
+                        </div>
+                        <div style="font-size: 12px; color: #6c757d; margin-top: 8px;">
+                            <strong>Total size:</strong> ${canvas.data_url.length.toLocaleString()} characters
+                            (~${(canvas.data_url.length * 0.75 / 1024).toFixed(1)} KB)
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('tab-canvas').innerHTML = content;
+        }
+
+        // WebGL Tab
+        function displayWebGL(webgl) {
+            const extensionsPreview = webgl.extensions && webgl.extensions.length > 0
+                ? webgl.extensions.slice(0, 5).join(', ') + (webgl.extensions.length > 5 ? `... (+${webgl.extensions.length - 5} more)` : '')
+                : 'None detected';
+
+            const content = `
+                <div class="data-section">
+                    <h3>🎮 WebGL Fingerprint</h3>
+
+                    <!-- Explanation Box -->
+                    <div style="background: linear-gradient(135deg, #2c5282 0%, #1e3a5f 100%);
+                                color: white;
+                                padding: 20px;
+                                border-radius: 12px;
+                                margin-bottom: 30px;
+                                box-shadow: 0 4px 15px rgba(30, 58, 95, 0.2);">
+                        <h4 style="margin: 0 0 15px 0; font-size: 18px;">
+                            <span style="font-size: 24px;">💡</span> How WebGL Fingerprinting Works
+                        </h4>
+                        <p style="margin: 0 0 10px 0; line-height: 1.6; opacity: 0.95;">
+                            WebGL fingerprinting identifies your graphics hardware by collecting information about your GPU,
+                            graphics drivers, and supported capabilities. The system:
+                        </p>
+                        <ol style="margin: 10px 0 0 20px; line-height: 1.8; opacity: 0.95;">
+                            <li><strong>Renders a test scene</strong> with shaders, gradients, and complex calculations</li>
+                            <li><strong>Extracts GPU information</strong> (vendor, renderer model, capabilities)</li>
+                            <li><strong>Analyzes shader precision</strong> (floating-point calculation accuracy)</li>
+                            <li><strong>Lists supported extensions</strong> (extra features your GPU supports)</li>
+                            <li><strong>Samples rendered pixels</strong> to detect GPU/driver-specific rendering variations</li>
+                            <li><strong>Generates a SHA-256 hash</strong> combining all collected data</li>
+                        </ol>
+                        <p style="margin: 15px 0 0 0; line-height: 1.6; opacity: 0.95; font-style: italic;">
+                            <strong>Stability:</strong> WebGL fingerprints are highly stable (same hardware = same fingerprint)
+                            and different across GPU vendors/models, making them excellent for device identification.
+                        </p>
+                    </div>
+
+                    <!-- Hash -->
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <div style="font-weight: 600; color: #495057; margin-bottom: 8px;">📊 Fingerprint Hash (SHA-256)</div>
+                        <div style="font-family: 'Courier New', monospace; font-size: 12px; word-break: break-all; color: #212529;">
+                            ${webgl.hash}
+                        </div>
+                    </div>
+
+                    <!-- Hardware Information -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🖥️ Graphics Hardware
+                    </h4>
+                    <div class="data-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+                        <div class="data-item">
+                            <div class="data-label">WebGL Version</div>
+                            <div class="data-value">${webgl.version || 'WebGL 1.0'}</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">GPU Vendor</div>
+                            <div class="data-value" style="color: #667eea; font-weight: 600;">
+                                ${webgl.vendor || 'Unknown'}
+                            </div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">GPU Renderer</div>
+                            <div class="data-value" style="color: #764ba2; font-weight: 600;">
+                                ${webgl.renderer || 'Unknown'}
+                            </div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Shading Language</div>
+                            <div class="data-value">${webgl.shading_language_version || 'Unknown'}</div>
+                        </div>
+                    </div>
+
+                    <!-- Capabilities -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        ⚙️ GPU Capabilities
+                    </h4>
+                    <div class="data-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                        <div class="data-item">
+                            <div class="data-label">Max Texture Size</div>
+                            <div class="data-value">${webgl.max_texture_size || 0} px</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Max Viewport</div>
+                            <div class="data-value">
+                                ${webgl.max_viewport_width || 0} × ${webgl.max_viewport_height || 0} px
+                            </div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Vertex Shader Precision</div>
+                            <div class="data-value">${webgl.vertex_precision || 0} bits</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Fragment Shader Precision</div>
+                            <div class="data-value">${webgl.fragment_precision || 0} bits</div>
+                        </div>
+                    </div>
+
+                    <!-- Extensions -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🔌 Supported Extensions (${webgl.extensions ? webgl.extensions.length : 0} total)
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <div style="font-size: 13px; color: #495057; line-height: 1.6;">
+                            ${extensionsPreview}
+                        </div>
+                        ${webgl.extensions && webgl.extensions.length > 5 ? `
+                            <details style="margin-top: 10px;">
+                                <summary style="cursor: pointer; color: #667eea; font-weight: 600; user-select: none;">
+                                    Show all ${webgl.extensions.length} extensions
+                                </summary>
+                                <div style="margin-top: 10px; padding: 10px; background: white; border-radius: 6px; max-height: 200px; overflow-y: auto;">
+                                    ${webgl.extensions.map(ext => `<div style="padding: 4px 0; border-bottom: 1px solid #e9ecef; font-size: 12px; font-family: monospace;">${ext}</div>`).join('')}
+                                </div>
+                            </details>
+                        ` : ''}
+                    </div>
+
+                    <!-- Render Test -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🎨 Render Test Hash
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                        <div style="font-size: 12px; color: #6c757d; margin-bottom: 8px;">
+                            Pixel sample from rendered test scene (16×16 region):
+                        </div>
+                        <div style="font-family: 'Courier New', monospace; font-size: 11px; word-break: break-all; color: #212529;">
+                            ${webgl.render_hash || 'N/A'}
+                        </div>
+                        <div style="font-size: 12px; color: #6c757d; margin-top: 8px; font-style: italic;">
+                            Different GPUs and drivers render scenes with subtle pixel variations, contributing to uniqueness.
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('tab-webgl').innerHTML = content;
+        }
+
+        // Audio Tab
+        function displayAudio(audio) {
+            // Format the fingerprint value with better precision
+            const fpValue = audio.fingerprint_value || 0;
+            const fpDisplay = fpValue === 0 ? '0.000' :
+                              fpValue < 0.001 ? fpValue.toExponential(3) :
+                              fpValue.toFixed(6);
+
+            const content = `
+                <div class="data-section">
+                    <h3>🔊 Audio Fingerprint</h3>
+
+                    <!-- Explanation Box -->
+                    <div style="background: linear-gradient(135deg, #38b2ac 0%, #319795 100%);
+                                color: white;
+                                padding: 20px;
+                                border-radius: 12px;
+                                margin-bottom: 30px;
+                                box-shadow: 0 4px 15px rgba(49, 151, 149, 0.2);">
+                        <h4 style="margin: 0 0 15px 0; font-size: 18px;">
+                            <span style="font-size: 24px;">💡</span> How Audio Fingerprinting Works
+                        </h4>
+                        <p style="margin: 0 0 10px 0; line-height: 1.6; opacity: 0.95;">
+                            Audio fingerprinting detects subtle differences in how browsers and operating systems process
+                            digital audio signals. The technique exploits variations in audio DSP (Digital Signal Processing)
+                            implementations. The process:
+                        </p>
+                        <ol style="margin: 10px 0 0 20px; line-height: 1.8; opacity: 0.95;">
+                            <li><strong>Creates an OfflineAudioContext</strong> - A virtual audio processing environment (44.1 kHz, 1 channel, 5000 samples)</li>
+                            <li><strong>Generates a test signal</strong> - Triangle wave oscillator at 10 kHz frequency</li>
+                            <li><strong>Applies dynamic compression</strong> - DynamicsCompressorNode with specific parameters (threshold: -50dB, ratio: 12:1)</li>
+                            <li><strong>Renders the audio offline</strong> - Processes the signal without playing it</li>
+                            <li><strong>Analyzes the output waveform</strong> - Extracts statistical features (sum, average, max, min, frequency bins)</li>
+                            <li><strong>Generates a SHA-256 hash</strong> - Creates unique signature from audio characteristics</li>
+                        </ol>
+                        <p style="margin: 15px 0 0 0; line-height: 1.6; opacity: 0.95; font-style: italic;">
+                            <strong>Why it's unique:</strong> Different audio stacks (OS, drivers, browser implementations) process
+                            DSP operations with tiny variations in floating-point math, rounding, and compression algorithms.
+                        </p>
+                    </div>
+
+                    <!-- Hash -->
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                        <div style="font-weight: 600; color: #495057; margin-bottom: 8px;">📊 Fingerprint Hash (SHA-256)</div>
+                        <div style="font-family: 'Courier New', monospace; font-size: 12px; word-break: break-all; color: #212529;">
+                            ${audio.hash}
+                        </div>
+                        <div style="font-size: 12px; color: #6c757d; margin-top: 8px;">
+                            Generated from comprehensive audio signal analysis (waveform statistics + frequency bins + sample points)
+                        </div>
+                    </div>
+
+                    <!-- Audio Context Configuration -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🎛️ Audio Context Configuration
+                    </h4>
+                    <div class="data-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                        <div class="data-item">
+                            <div class="data-label">Sample Rate</div>
+                            <div class="data-value" style="color: #fa709a; font-weight: 600;">${audio.sample_rate.toLocaleString()} Hz</div>
+                            <div style="font-size: 11px; color: #6c757d; margin-top: 4px;">Standard CD quality (44.1 kHz)</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Channels</div>
+                            <div class="data-value">1 (Mono)</div>
+                            <div style="font-size: 11px; color: #6c757d; margin-top: 4px;">Single channel for consistency</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Buffer Length</div>
+                            <div class="data-value">5,000 samples</div>
+                            <div style="font-size: 11px; color: #6c757d; margin-top: 4px;">~113ms of audio data</div>
+                        </div>
+                        <div class="data-item">
+                            <div class="data-label">Processing Mode</div>
+                            <div class="data-value">Offline Rendering</div>
+                            <div style="font-size: 11px; color: #6c757d; margin-top: 4px;">No actual playback</div>
+                        </div>
+                    </div>
+
+                    <!-- Signal Chain -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🎵 Audio Signal Chain
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                        <div style="display: flex; align-items: center; justify-content: space-around; flex-wrap: wrap; gap: 15px;">
+                            <!-- Oscillator -->
+                            <div style="flex: 1; min-width: 150px; text-align: center; padding: 15px; background: white; border-radius: 8px; border: 2px solid #fa709a;">
+                                <div style="font-size: 32px; margin-bottom: 8px;">🌊</div>
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">Oscillator</div>
+                                <div style="font-size: 12px; color: #6c757d;">
+                                    Type: <strong>Triangle Wave</strong><br>
+                                    Frequency: <strong>10,000 Hz</strong>
+                                </div>
+                            </div>
+
+                            <div style="font-size: 24px; color: #dee2e6;">→</div>
+
+                            <!-- Compressor -->
+                            <div style="flex: 1; min-width: 150px; text-align: center; padding: 15px; background: white; border-radius: 8px; border: 2px solid #fee140;">
+                                <div style="font-size: 32px; margin-bottom: 8px;">⚡</div>
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">Dynamics Compressor</div>
+                                <div style="font-size: 11px; color: #6c757d; text-align: left;">
+                                    • Threshold: <strong>-50 dB</strong><br>
+                                    • Knee: <strong>40 dB</strong><br>
+                                    • Ratio: <strong>12:1</strong><br>
+                                    • Attack: <strong>0.0 s</strong><br>
+                                    • Release: <strong>0.25 s</strong>
+                                </div>
+                            </div>
+
+                            <div style="font-size: 24px; color: #dee2e6;">→</div>
+
+                            <!-- Output -->
+                            <div style="flex: 1; min-width: 150px; text-align: center; padding: 15px; background: white; border-radius: 8px; border: 2px solid #a8edea;">
+                                <div style="font-size: 32px; margin-bottom: 8px;">📊</div>
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">Analysis Buffer</div>
+                                <div style="font-size: 12px; color: #6c757d;">
+                                    Compressed audio<br>
+                                    ready for analysis
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Analysis Results -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        📈 Waveform Analysis
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                        <div class="data-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+                            <div style="text-align: center; padding: 15px; background: white; border-radius: 6px;">
+                                <div style="font-size: 24px; color: #fa709a; font-weight: 600; margin-bottom: 5px;">
+                                    ${fpDisplay}
+                                </div>
+                                <div style="font-size: 12px; color: #495057; font-weight: 600;">Sum of Samples</div>
+                                <div style="font-size: 11px; color: #6c757d; margin-top: 4px;">
+                                    Total absolute amplitude
+                                </div>
+                            </div>
+                            <div style="text-align: center; padding: 15px; background: white; border-radius: 6px;">
+                                <div style="font-size: 24px; color: #fee140; font-weight: 600; margin-bottom: 5px;">
+                                    ${(fpValue / 5000).toExponential(3)}
+                                </div>
+                                <div style="font-size: 12px; color: #495057; font-weight: 600;">Average Amplitude</div>
+                                <div style="font-size: 11px; color: #6c757d; margin-top: 4px;">
+                                    Mean signal strength
+                                </div>
+                            </div>
+                            <div style="text-align: center; padding: 15px; background: white; border-radius: 6px;">
+                                <div style="font-size: 24px; color: #a8edea; font-weight: 600; margin-bottom: 5px;">
+                                    5,000
+                                </div>
+                                <div style="font-size: 12px; color: #495057; font-weight: 600;">Total Samples</div>
+                                <div style="font-size: 11px; color: #6c757d; margin-top: 4px;">
+                                    Data points analyzed
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 20px; padding: 15px; background: white; border-radius: 6px; border-left: 4px solid #fa709a;">
+                            <div style="font-weight: 600; color: #495057; margin-bottom: 8px;">🔬 Additional Metrics Collected</div>
+                            <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                The fingerprint hash incorporates multiple statistical features:
+                                <ul style="margin: 8px 0 0 20px;">
+                                    <li><strong>Maximum amplitude</strong> - Peak signal value</li>
+                                    <li><strong>Minimum amplitude</strong> - Lowest signal value</li>
+                                    <li><strong>Sample snapshots</strong> - Values at indices [100, 500, 1000, 2000, 3000, 4000]</li>
+                                    <li><strong>Frequency bins (10 bins)</strong> - Energy distribution across the waveform</li>
+                                    <li><strong>Statistical aggregates</strong> - Sum, average, variance patterns</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Why These Parameters -->
+                    <h4 style="color: #495057; margin: 25px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🎯 Why These Parameters?
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                        <div style="display: grid; gap: 15px;">
+                            <div style="padding: 12px; background: white; border-radius: 6px; border-left: 3px solid #fa709a;">
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">🌊 Triangle Wave at 10 kHz</div>
+                                <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                    Triangle waves contain odd harmonics that are sensitive to DSP rounding errors.
+                                    10 kHz is high enough to reveal implementation differences but low enough to be processed consistently.
+                                </div>
+                            </div>
+                            <div style="padding: 12px; background: white; border-radius: 6px; border-left: 3px solid #fee140;">
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">⚡ Aggressive Compression (12:1 ratio)</div>
+                                <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                    High compression ratios amplify tiny differences in how audio engines handle gain reduction,
+                                    envelope detection, and attack/release curves. Each browser/OS combination produces unique results.
+                                </div>
+                            </div>
+                            <div style="padding: 12px; background: white; border-radius: 6px; border-left: 3px solid #a8edea;">
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">📊 Statistical Analysis</div>
+                                <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                    Collecting multiple metrics (sum, max, min, frequency bins) ensures the fingerprint captures
+                                    various aspects of the audio stack's behavior, making it more robust and unique.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Technical Note -->
+                    <div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px;">
+                        <div style="font-weight: 600; margin-bottom: 8px;">💻 Technical Implementation</div>
+                        <div style="font-size: 13px; opacity: 0.95; line-height: 1.6;">
+                            This fingerprint uses the <strong>Web Audio API's OfflineAudioContext</strong>, which processes audio
+                            without actual playback. The entire operation completes in ~100ms and is completely silent to the user.
+                            The resulting waveform data is analyzed in-memory using WebAssembly for maximum performance.
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('tab-audio').innerHTML = content;
+        }
+
+        // Browser Tab
+        function displayBrowser(browser) {
+            // Helper to format values
+            const formatValue = (value) => {
+                if (Array.isArray(value)) {
+                    return value.length > 0 ? value.join(', ') : 'None';
+                } else if (typeof value === 'boolean') {
+                    return value ? '✅ Yes' : '❌ No';
+                } else if (value === null || value === undefined || value === '') {
+                    return '<span style="color: #adb5bd;">N/A</span>';
+                }
+                return value;
+            };
+
+            // Categorize attributes
+            const categories = {
+                platform: {
+                    icon: '💻',
+                    title: 'Platform & OS',
+                    color: '#2c5282',
+                    attrs: ['platform', 'user_agent', 'vendor', 'product', 'app_version', 'app_name']
+                },
+                screen: {
+                    icon: '🖥️',
+                    title: 'Screen & Display',
+                    color: '#3182ce',
+                    attrs: ['screen_width', 'screen_height', 'screen_avail_width', 'screen_avail_height',
+                            'screen_color_depth', 'screen_pixel_depth', 'screen_resolution', 'pixel_ratio',
+                            'inner_width', 'inner_height', 'outer_width', 'outer_height']
+                },
+                hardware: {
+                    icon: '⚙️',
+                    title: 'Hardware Capabilities',
+                    color: '#38b2ac',
+                    attrs: ['hardware_concurrency', 'device_memory', 'max_touch_points']
+                },
+                locale: {
+                    icon: '🌍',
+                    title: 'Language & Timezone',
+                    color: '#319795',
+                    attrs: ['language', 'languages', 'timezone', 'timezone_offset']
+                },
+                storage: {
+                    icon: '💾',
+                    title: 'Storage Support',
+                    color: '#2f855a',
+                    attrs: ['local_storage', 'session_storage', 'indexed_db']
+                },
+                apis: {
+                    icon: '🔌',
+                    title: 'API Support',
+                    color: '#4299e1',
+                    attrs: ['canvas_support', 'webgl_support', 'webgl2_support', 'media_devices']
+                },
+                features: {
+                    icon: '✨',
+                    title: 'Browser Features',
+                    color: '#1e3a5f',
+                    attrs: ['cookie_enabled', 'do_not_track', 'online', 'webdriver', 'plugins_count']
+                },
+                fonts: {
+                    icon: '🔤',
+                    title: 'Available Fonts',
+                    color: '#d69e2e',
+                    attrs: ['fonts_available']
+                }
+            };
+
+            const content = `
+                <div class="data-section">
+                    <h3>🌐 Browser Fingerprint</h3>
+
+                    <!-- Explanation Box -->
+                    <div style="background: linear-gradient(135deg, #2f855a 0%, #276749 100%);
+                                color: white;
+                                padding: 20px;
+                                border-radius: 12px;
+                                margin-bottom: 30px;
+                                box-shadow: 0 4px 15px rgba(47, 133, 90, 0.2);">
+                        <h4 style="margin: 0 0 15px 0; font-size: 18px;">
+                            <span style="font-size: 24px;">💡</span> How Browser Fingerprinting Works
+                        </h4>
+                        <p style="margin: 0 0 10px 0; line-height: 1.6; opacity: 0.95;">
+                            Browser fingerprinting collects a comprehensive set of device and browser characteristics that,
+                            when combined, create a unique signature. Unlike cookies, this data comes from the browser itself
+                            and cannot be easily cleared. The system collects:
+                        </p>
+                        <ol style="margin: 10px 0 0 20px; line-height: 1.8; opacity: 0.95;">
+                            <li><strong>Platform information</strong> - Operating system, browser vendor, user agent string</li>
+                            <li><strong>Screen characteristics</strong> - Resolution, color depth, pixel ratio, viewport dimensions</li>
+                            <li><strong>Hardware capabilities</strong> - CPU cores, available memory, touch support</li>
+                            <li><strong>Locale settings</strong> - Languages, timezone, regional preferences</li>
+                            <li><strong>API support</strong> - Which modern web APIs are available</li>
+                            <li><strong>Browser features</strong> - Cookies, plugins, Do Not Track, online status</li>
+                        </ol>
+                        <p style="margin: 15px 0 0 0; line-height: 1.6; opacity: 0.95; font-style: italic;">
+                            <strong>Combined uniqueness:</strong> While individual attributes might be common, the combination
+                            of 40+ characteristics creates a highly unique fingerprint. This data is stable across sessions
+                            and helps identify devices even when users switch browsers.
+                        </p>
+                    </div>
+
+                    <!-- Summary Stats -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px;">
+                        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                    color: white;
+                                    padding: 20px;
+                                    border-radius: 10px;
+                                    text-align: center;">
+                            <div style="font-size: 36px; font-weight: 700; margin-bottom: 5px;">
+                                ${Object.keys(browser).length}
+                            </div>
+                            <div style="font-size: 14px; opacity: 0.9;">Total Attributes Collected</div>
+                        </div>
+                        <div style="background: linear-gradient(135deg, #2575fc 0%, #6a11cb 100%);
+                                    color: white;
+                                    padding: 20px;
+                                    border-radius: 10px;
+                                    text-align: center;">
+                            <div style="font-size: 36px; font-weight: 700; margin-bottom: 5px;">
+                                ${Object.keys(categories).length}
+                            </div>
+                            <div style="font-size: 14px; opacity: 0.9;">Data Categories</div>
+                        </div>
+                        <div style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+                                    color: white;
+                                    padding: 20px;
+                                    border-radius: 10px;
+                                    text-align: center;">
+                            <div style="font-size: 36px; font-weight: 700; margin-bottom: 5px;">
+                                20%
+                            </div>
+                            <div style="font-size: 14px; opacity: 0.9;">Weight in Final Score</div>
+                        </div>
+                    </div>
+
+                    ${Object.entries(categories).map(([catKey, category]) => {
+                        const attrs = category.attrs
+                            .map(attr => ({ key: attr, value: browser[attr] }))
+                            .filter(item => item.value !== undefined);
+
+                        if (attrs.length === 0) return '';
+
+                        return `
+                            <div style="margin-bottom: 30px;">
+                                <h4 style="color: #495057;
+                                           margin: 0 0 15px 0;
+                                           font-size: 16px;
+                                           display: flex;
+                                           align-items: center;
+                                           gap: 8px;
+                                           padding-bottom: 10px;
+                                           border-bottom: 3px solid ${category.color};">
+                                    <span style="font-size: 24px;">${category.icon}</span>
+                                    ${category.title}
+                                    <span style="background: ${category.color};
+                                                 color: white;
+                                                 padding: 2px 8px;
+                                                 border-radius: 12px;
+                                                 font-size: 11px;
+                                                 font-weight: 600;
+                                                 margin-left: auto;">
+                                        ${attrs.length} ${attrs.length === 1 ? 'attribute' : 'attributes'}
+                                    </span>
+                                </h4>
+
+                                <div class="data-grid" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));">
+                                    ${attrs.map(({ key, value }) => {
+                                        let displayValue = formatValue(value);
+
+                                        // Special formatting for specific attributes
+                                        if (key === 'languages' && Array.isArray(value)) {
+                                            displayValue = `
+                                                <div style="font-size: 13px;">
+                                                    ${value.slice(0, 3).join(', ')}
+                                                    ${value.length > 3 ? `<span style="color: #6c757d;"> (+${value.length - 3} more)</span>` : ''}
+                                                </div>
+                                            `;
+                                        } else if (key === 'user_agent') {
+                                            displayValue = `<div style="font-size: 11px; line-height: 1.4; word-break: break-word;">${value}</div>`;
+                                        } else if (key === 'fonts_available' && Array.isArray(value)) {
+                                            displayValue = `
+                                                <div style="font-size: 13px;">
+                                                    ${value.length} fonts detected
+                                                    ${value.length > 0 ? `
+                                                        <details style="margin-top: 8px;">
+                                                            <summary style="cursor: pointer; color: ${category.color}; font-weight: 600; user-select: none; font-size: 12px;">
+                                                                Show all fonts
+                                                            </summary>
+                                                            <div style="margin-top: 8px; padding: 10px; background: #f8f9fa; border-radius: 6px; max-height: 150px; overflow-y: auto;">
+                                                                ${value.map(font => `<div style="padding: 3px 0; font-size: 11px; font-family: monospace;">${font}</div>`).join('')}
+                                                            </div>
+                                                        </details>
+                                                    ` : ''}
+                                                </div>
+                                            `;
+                                        }
+
+                                        return `
+                                            <div class="data-item" style="border-left: 3px solid ${category.color};">
+                                                <div class="data-label">${formatLabel(key)}</div>
+                                                <div class="data-value">${displayValue}</div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+
+                    <!-- Why These Attributes Matter -->
+                    <h4 style="color: #495057; margin: 30px 0 15px 0; font-size: 16px; border-bottom: 2px solid #dee2e6; padding-bottom: 8px;">
+                        🎯 Why These Attributes Matter
+                    </h4>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                        <div style="display: grid; gap: 15px;">
+                            <div style="padding: 12px; background: white; border-radius: 6px; border-left: 3px solid #667eea;">
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">🖥️ Screen & Hardware</div>
+                                <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                    Screen resolution, color depth, and pixel ratio vary significantly between devices.
+                                    Combined with hardware capabilities (CPU cores, memory), they create a unique device signature.
+                                </div>
+                            </div>
+                            <div style="padding: 12px; background: white; border-radius: 6px; border-left: 3px solid #2575fc;">
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">🌍 Locale & Timezone</div>
+                                <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                    Language preferences and timezone settings are stable identifiers that reflect user location
+                                    and regional settings, rarely changed by users.
+                                </div>
+                            </div>
+                            <div style="padding: 12px; background: white; border-radius: 6px; border-left: 3px solid #11998e;">
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">🔌 API Support</div>
+                                <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                    Different browsers and versions support different APIs. This creates a version-specific signature
+                                    that helps identify browser types and update status.
+                                </div>
+                            </div>
+                            <div style="padding: 12px; background: white; border-radius: 6px; border-left: 3px solid #fa709a;">
+                                <div style="font-weight: 600; color: #495057; margin-bottom: 5px;">🔤 Font Availability</div>
+                                <div style="font-size: 13px; color: #6c757d; line-height: 1.6;">
+                                    Installed fonts vary by OS and user preferences. Font lists are surprisingly unique identifiers,
+                                    especially on systems with custom fonts installed.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Technical Note -->
+                    <div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, #f857a6 0%, #ff5858 100%); color: white; border-radius: 8px;">
+                        <div style="font-weight: 600; margin-bottom: 8px;">⚠️ Privacy & Cross-Browser Identification</div>
+                        <div style="font-size: 13px; opacity: 0.95; line-height: 1.6;">
+                            While these attributes are individually common, their <strong>combination creates uniqueness</strong>.
+                            Browser fingerprinting is designed to identify the <strong>same device across different browsers</strong>.
+                            For example: same screen resolution + same CPU cores + same timezone + same installed fonts =
+                            likely the same physical device, even if using Chrome vs Firefox.
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('tab-browser').innerHTML = content;
+        }
+
+        // Helper: Format Label
+        function formatLabel(key) {
+            return key
+                .replace(/_/g, ' ')
+                .replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        // Switch Tab
+        window.switchTab = function(tabName, element) {
+            // Remove active from all tabs and contents
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            // Add active to selected
+            element.classList.add('active');
+            document.getElementById('tab-' + tabName).classList.add('active');
+        };
+
+        // Show Status
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type} active`;
+        }
+
+        // Clear Results
+        window.clearResults = function() {
+            fingerprintData = null;
+            document.getElementById('results').classList.remove('active');
+            document.getElementById('fingerprintHash').classList.remove('active');
+            document.getElementById('status').classList.remove('active');
+            document.getElementById('clearBtn').disabled = true;
+            console.log('🗑️ Results cleared');
+        };
+
+        // Initialize on load
+        initWasm();
+    </script>
+</body>
+</html>
