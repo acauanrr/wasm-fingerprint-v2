@@ -100,6 +100,10 @@ const compareFingerprints = (req, res) => {
     const isMatch = matcher.isSameDevice(fingerprint1, fingerprint2);
     const confidence = matcher.getMatchConfidence(similarity);
 
+    // Get detailed component comparisons
+    const browserField1 = fingerprint1.browser_fingerprint || fingerprint1.browser_info || {};
+    const browserField2 = fingerprint2.browser_fingerprint || fingerprint2.browser_info || {};
+
     res.json({
         success: true,
         isMatch,
@@ -108,13 +112,10 @@ const compareFingerprints = (req, res) => {
         confidence,
         details: {
             canvas: fingerprint1.canvas_fingerprint?.hash === fingerprint2.canvas_fingerprint?.hash,
-            webgl: fingerprint1.webgl_fingerprint?.hash === fingerprint2.webgl_fingerprint?.hash,
+            webgl: matcher.compareWebGL(fingerprint1.webgl_fingerprint || {}, fingerprint2.webgl_fingerprint || {}),
             audio: fingerprint1.audio_fingerprint?.hash === fingerprint2.audio_fingerprint?.hash,
-            browser: matcher.compareBrowserInfo(fingerprint1.browser_info || {}, fingerprint2.browser_info || {}),
-            hardware: Math.max(
-                matcher.compareHardwareStable(fingerprint1.hardware_profile || {}, fingerprint2.hardware_profile || {}),
-                matcher.compareHardwareDynamic(fingerprint1.hardware_profile || {}, fingerprint2.hardware_profile || {})
-            )
+            browser: matcher.compareBrowserFingerprint(browserField1, browserField2),
+            hardware: browserField1.hardware_concurrency === browserField2.hardware_concurrency
         },
         thresholds: {
             sameDevice: '85%+',

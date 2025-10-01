@@ -462,6 +462,48 @@ const renderDashboard = (adminToken) => {
             </div>
         </div>
 
+        <!-- Fingerprint Comparison Section -->
+        <div class="actions-section">
+            <h2 class="section-title">
+                <span>🔍</span>
+                <span>Comparação de Fingerprints</span>
+            </h2>
+            <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
+                Compare dois fingerprints para verificar se pertencem ao mesmo dispositivo. Cole os JSON completos dos fingerprints abaixo.
+            </p>
+
+            <div style="display: grid; gap: 20px; margin-bottom: 20px;">
+                <div>
+                    <label for="fp1" style="display: block; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">
+                        Fingerprint 1:
+                    </label>
+                    <textarea
+                        id="fp1"
+                        placeholder='{"fingerprint_hash": "...", "canvas_fingerprint": {...}, ...}'
+                        style="width: 100%; min-height: 120px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-family: 'Courier New', monospace; font-size: 13px; resize: vertical;"
+                    ></textarea>
+                </div>
+
+                <div>
+                    <label for="fp2" style="display: block; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">
+                        Fingerprint 2:
+                    </label>
+                    <textarea
+                        id="fp2"
+                        placeholder='{"fingerprint_hash": "...", "canvas_fingerprint": {...}, ...}'
+                        style="width: 100%; min-height: 120px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-family: 'Courier New', monospace; font-size: 13px; resize: vertical;"
+                    ></textarea>
+                </div>
+            </div>
+
+            <button onclick="compareFingerprints()" class="btn btn-primary" style="width: 100%;">
+                <span>🔍</span>
+                <span>Comparar Fingerprints</span>
+            </button>
+
+            <div id="comparisonResult" style="margin-top: 20px; display: none;"></div>
+        </div>
+
         <!-- Logs Section -->
         <div class="logs-section" id="logsSection">
             <h2 class="section-title">
@@ -638,6 +680,278 @@ const renderDashboard = (adminToken) => {
             } catch (error) {
                 alert('❌ Erro ao resetar logs: ' + error.message);
             }
+        }
+
+        // Compare fingerprints
+        async function compareFingerprints() {
+            const fp1Input = document.getElementById('fp1').value.trim();
+            const fp2Input = document.getElementById('fp2').value.trim();
+            const resultDiv = document.getElementById('comparisonResult');
+
+            // Validate inputs
+            if (!fp1Input || !fp2Input) {
+                resultDiv.innerHTML = '<div class="error">❌ Por favor, preencha ambos os fingerprints</div>';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            let fingerprint1, fingerprint2;
+
+            try {
+                fingerprint1 = JSON.parse(fp1Input);
+                fingerprint2 = JSON.parse(fp2Input);
+            } catch (error) {
+                resultDiv.innerHTML = '<div class="error">❌ Erro ao parsear JSON: ' + error.message + '</div>';
+                resultDiv.style.display = 'block';
+                return;
+            }
+
+            resultDiv.innerHTML = '<div class="loading">Comparando fingerprints...</div>';
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/compare-fingerprints', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        fingerprint1: fingerprint1,
+                        fingerprint2: fingerprint2
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(\`HTTP error! status: \${response.status}\`);
+                }
+
+                const result = await response.json();
+                console.log('Comparison result:', result);
+
+                // Display results
+                displayComparisonResult(result);
+
+            } catch (error) {
+                console.error('Comparison error:', error);
+                resultDiv.innerHTML = '<div class="error">❌ Erro ao comparar fingerprints: ' + error.message + '</div>';
+            }
+        }
+
+        // Display comparison result
+        function displayComparisonResult(result) {
+            const resultDiv = document.getElementById('comparisonResult');
+
+            const isMatch = result.isMatch;
+            const similarity = result.similarityScore || 0;
+            const similarityPercent = (similarity * 100).toFixed(1);
+            const details = result.details || {};
+
+            // Determine result color and icon
+            let resultColor, resultIcon, resultText, resultBg;
+            if (similarity >= 0.85) {
+                resultColor = 'var(--success)';
+                resultIcon = '✅';
+                resultText = 'Mesmo Dispositivo';
+                resultBg = '#e8f5e9';
+            } else if (similarity >= 0.75) {
+                resultColor = '#3182ce';
+                resultIcon = '🔵';
+                resultText = 'Provável Mesmo Dispositivo';
+                resultBg = '#e6f2ff';
+            } else if (similarity >= 0.65) {
+                resultColor = 'var(--warning)';
+                resultIcon = '⚠️';
+                resultText = 'Possível Mesmo Usuário';
+                resultBg = '#fef5e7';
+            } else {
+                resultColor = 'var(--error)';
+                resultIcon = '❌';
+                resultText = 'Dispositivos Diferentes';
+                resultBg = '#ffebee';
+            }
+
+            const html = \`
+                <!-- Result Header -->
+                <div style="background: \${resultBg}; border: 2px solid \${resultColor}; border-radius: 12px; padding: 24px; margin-bottom: 20px;">
+                    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px;">
+                        <div style="font-size: 48px;">\${resultIcon}</div>
+                        <div style="flex: 1;">
+                            <div style="font-size: 24px; font-weight: 700; color: \${resultColor}; margin-bottom: 4px;">
+                                \${resultText}
+                            </div>
+                            <div style="font-size: 16px; color: var(--text-secondary);">
+                                Similaridade: <strong style="color: \${resultColor};">\${similarityPercent}%</strong>
+                                (Confiança: \${result.confidence || 'N/A'})
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Similarity Bar -->
+                    <div style="background: white; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+                        <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; font-weight: 600;">
+                            Nível de Similaridade
+                        </div>
+                        <div style="background: var(--bg-secondary); height: 32px; border-radius: 16px; overflow: hidden; position: relative;">
+                            <div style="background: linear-gradient(90deg, \${resultColor}, \${resultColor}cc); height: 100%; width: \${similarityPercent}%; transition: width 0.5s ease; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px;">
+                                <span style="color: #0f1e3a; font-weight: 700; font-size: 16px; text-shadow: 0 1px 2px rgba(255,255,255,0.3);">\${similarityPercent}%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Thresholds Legend -->
+                    <div style="background: white; border-radius: 8px; padding: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-size: 12px;">
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <div style="width: 12px; height: 12px; border-radius: 50%; background: var(--success);"></div>
+                                <span>≥85% - Mesmo</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <div style="width: 12px; height: 12px; border-radius: 50%; background: #3182ce;"></div>
+                                <span>75-85% - Provável</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <div style="width: 12px; height: 12px; border-radius: 50%; background: var(--warning);"></div>
+                                <span>65-75% - Possível</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <div style="width: 12px; height: 12px; border-radius: 50%; background: var(--error);"></div>
+                                <span>&lt;65% - Diferente</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Comparison -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px;">
+                    <h3 style="margin: 0 0 20px 0; color: var(--text-primary); font-size: 18px; display: flex; align-items: center; gap: 8px;">
+                        <span>📊</span>
+                        <span>Análise Detalhada por Componente</span>
+                    </h3>
+
+                    <div style="display: grid; gap: 16px;">
+                        <!-- Canvas Comparison -->
+                        <div style="background: var(--bg-light); border-radius: 8px; padding: 16px; border-left: 4px solid \${details.canvas ? 'var(--success)' : 'var(--error)'};">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
+                                        🎨 Canvas Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: var(--text-secondary);">
+                                        Renderização GPU/Driver
+                                    </div>
+                                </div>
+                                <div style="font-size: 24px;">
+                                    \${details.canvas ? '✅' : '❌'}
+                                </div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 13px; color: \${details.canvas ? 'var(--success)' : 'var(--error)'}; font-weight: 600;">
+                                \${details.canvas ? 'Idêntico' : 'Diferente'}
+                            </div>
+                        </div>
+
+                        <!-- WebGL Comparison -->
+                        <div style="background: var(--bg-light); border-radius: 8px; padding: 16px; border-left: 4px solid \${details.webgl ? 'var(--success)' : 'var(--error)'};">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
+                                        🎮 WebGL Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: var(--text-secondary);">
+                                        Hardware gráfico
+                                    </div>
+                                </div>
+                                <div style="font-size: 24px;">
+                                    \${details.webgl ? '✅' : '❌'}
+                                </div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 13px; color: \${details.webgl ? 'var(--success)' : 'var(--error)'}; font-weight: 600;">
+                                \${details.webgl ? 'Idêntico' : 'Diferente'}
+                            </div>
+                        </div>
+
+                        <!-- Audio Comparison -->
+                        <div style="background: var(--bg-light); border-radius: 8px; padding: 16px; border-left: 4px solid \${details.audio ? 'var(--success)' : 'var(--error)'};">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
+                                        🔊 Audio Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: var(--text-secondary);">
+                                        Processamento de áudio
+                                    </div>
+                                </div>
+                                <div style="font-size: 24px;">
+                                    \${details.audio ? '✅' : '❌'}
+                                </div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 13px; color: \${details.audio ? 'var(--success)' : 'var(--error)'}; font-weight: 600;">
+                                \${details.audio ? 'Idêntico' : 'Diferente'}
+                            </div>
+                        </div>
+
+                        <!-- Browser Comparison -->
+                        <div style="background: var(--bg-light); border-radius: 8px; padding: 16px; border-left: 4px solid \${details.browser >= 0.7 ? 'var(--success)' : 'var(--warning)'};">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
+                                        🌐 Browser Fingerprint
+                                    </div>
+                                    <div style="font-size: 13px; color: var(--text-secondary);">
+                                        Atributos do navegador
+                                    </div>
+                                </div>
+                                <div style="font-size: 24px;">
+                                    \${details.browser >= 0.7 ? '✅' : '⚠️'}
+                                </div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 13px; color: \${details.browser >= 0.7 ? 'var(--success)' : 'var(--warning)'}; font-weight: 600;">
+                                Similaridade: \${((details.browser || 0) * 100).toFixed(1)}%
+                            </div>
+                        </div>
+
+                        <!-- Hardware Comparison -->
+                        <div style="background: var(--bg-light); border-radius: 8px; padding: 16px; border-left: 4px solid \${details.hardware >= 0.7 ? 'var(--success)' : 'var(--warning)'};">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
+                                        ⚙️ Hardware Profile
+                                    </div>
+                                    <div style="font-size: 13px; color: var(--text-secondary);">
+                                        Características do hardware
+                                    </div>
+                                </div>
+                                <div style="font-size: 24px;">
+                                    \${details.hardware >= 0.7 ? '✅' : '⚠️'}
+                                </div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 13px; color: \${details.hardware >= 0.7 ? 'var(--success)' : 'var(--warning)'}; font-weight: 600;">
+                                Similaridade: \${((details.hardware || 0) * 100).toFixed(1)}%
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary -->
+                    <div style="margin-top: 20px; padding: 16px; background: var(--bg-secondary); border-radius: 8px;">
+                        <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">
+                            <strong>💡 Interpretação:</strong>
+                            \${similarity >= 0.85 ?
+                                'Os fingerprints são altamente similares, indicando que provavelmente pertencem ao <strong>mesmo dispositivo</strong>. Diferenças mínimas podem ser devido a atualizações de sistema ou mudanças de navegador.' :
+                            similarity >= 0.75 ?
+                                'Alta probabilidade de ser o <strong>mesmo dispositivo em navegadores diferentes</strong>. As características de hardware batem, mas alguns atributos do navegador diferem.' :
+                            similarity >= 0.65 ?
+                                'Pode ser o <strong>mesmo usuário em dispositivos diferentes</strong> ou o mesmo dispositivo com mudanças significativas no sistema.' :
+                                'Os fingerprints são <strong>significativamente diferentes</strong>, indicando dispositivos ou usuários distintos.'
+                            }
+                        </div>
+                    </div>
+                </div>
+            \`;
+
+            resultDiv.innerHTML = html;
+            resultDiv.style.display = 'block';
+
+            // Scroll to result
+            resultDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
         // Logout
